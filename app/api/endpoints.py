@@ -1,7 +1,6 @@
 """ML Search Service API Endpoints."""
 import asyncio
 import logging
-import re
 
 import numpy as np
 from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Query, UploadFile
@@ -12,7 +11,7 @@ from pipeline.adaptive_preprocessor import AdaptivePreprocessor
 from pipeline.brand_matcher import get_brand_matcher
 from pipeline.embedding import CLIPEmbedding
 from pipeline.ocr_extractor import OCRExtractor
-from pipeline.part_number import normalize_part_number
+from pipeline.part_number import extract_part_number, normalize_part_number
 from pipeline.preprocessor import validate_image, validate_image_full
 from pipeline.query_crop import crop_for_embedding
 from pipeline.text_embedding import TextEmbedding
@@ -78,41 +77,6 @@ def extract_part_type_from_text(text: str) -> str | None:
             return category
     return None
 
-
-def extract_part_number(text: str) -> str | None:
-    """Extract part number from OCR text.
-    
-    Part numbers are typically alphanumeric codes like:
-    - BP1234, BP-1234
-    - W712/80, W712-80
-    - 12345ABC
-    
-    Args:
-        text: OCR extracted text
-        
-    Returns:
-        Part number string if found, None otherwise
-    """
-    if not text:
-        return None
-    
-    # Common part number patterns
-    patterns = [
-        # Pattern: 2-4 letters + numbers (e.g., BP1234, W712)
-        r'\b[A-Z]{2,4}\d{2,5}[A-Z]?\b',
-        # Pattern: letters + numbers + / or - + numbers (e.g., W712/80, BP-1234)
-        r'\b[A-Z]{1,4}\d{2,4}[/-]\d{1,4}\b',
-        # Pattern: numbers + letters (e.g., 12345ABC)
-        r'\b\d{4,6}[A-Z]{1,4}\b',
-    ]
-    
-    for pattern in patterns:
-        matches = re.findall(pattern, text.upper())
-        if matches:
-            # Return the longest match (most likely to be complete part number)
-            return max(matches, key=len)
-    
-    return None
 
 logger = logging.getLogger(__name__)
 
@@ -300,7 +264,9 @@ async def search_by_image(
         logger.debug("OCR disabled (ENABLE_OCR=false)")
     
     # 4. Build query parameters
-    part_type = detection_result.part_type if detection_result else None
+    # YOLO gate: a low-confidence detection must not set the category filter.
+    # Applied here, before the OCR keyword fallback, so it cannot wipe an OCR-derived type.
+    part_type = detection_result.part_type if detection_result and detection_result.confidence >= 0.4 else None
     
     # Collect ALL OCR text lines (not just the best one)
     all_ocr_texts = [r.text for r in ocr_results if r.text] if ocr_results else []
@@ -396,7 +362,6 @@ async def search_by_image(
             logger.warning(f"Text search failed: {e}")
 
     # --- Dynamic weight calculation (diagram spec) ---
-    yolo_conf = detection_result.confidence if detection_result else 0.0
     ocr_conf  = max(r.confidence for r in ocr_results) if ocr_results else 0.0
 
     # OCR confidence gate: if OCR unreliable, zero out text weight
@@ -404,11 +369,6 @@ async def search_by_image(
         alpha, beta, gamma = 0.75, 0.0, 0.25   # image-only scenario
     else:
         alpha, beta, gamma = 0.4, 0.4, 0.2     # balanced scenario
-
-    # YOLO gate: if YOLO low confidence, don't filter by category
-    if yolo_conf < 0.4:
-        part_type = None
-        logger.info('YOLO confidence low - skipping category filter')
 
     # No-match threshold
     NO_MATCH_THRESHOLD = 0.35

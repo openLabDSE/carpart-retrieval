@@ -68,3 +68,22 @@ class TestDefaultWeightsFuseText:
             text_results=[_text(1, 0.85)],
         )
         assert results[0].score == 0.0
+
+
+class TestRepeatedProductKeepsBestHit:
+    """A product with several images must score by its best hit, not its last (2026-11-29)."""
+
+    def test_best_image_hit_wins_over_later_worse_hit(self):
+        results = ResultMerger().merge(
+            [], [_vector(1, 0.9), _vector(2, 0.8), _vector(1, 0.5)], 0.9,
+            alpha=0.75, beta=0.0, gamma=0.25,
+        )
+        assert [r.product_id for r in results] == [1, 2]
+        assert abs(results[0].score - 0.75 * 0.9) < 1e-9
+
+    def test_best_text_hit_wins(self):
+        results = ResultMerger().merge(
+            [], [], 0.9, alpha=0.4, beta=0.4, gamma=0.2,
+            text_results=[_text(1, 0.9), _text(1, 0.3)],
+        )
+        assert abs(results[0].score - 0.4 * 0.9) < 1e-9

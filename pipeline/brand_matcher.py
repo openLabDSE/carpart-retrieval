@@ -8,6 +8,7 @@ This module provides brand name matching from OCR text using:
 import json
 import logging
 import os
+import re
 from typing import ClassVar
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,14 @@ except ImportError:
         logger.warning('thefuzz not installed - fuzzy brand matching disabled. Run: pip install thefuzz')
 
 FUZZY_THRESHOLD = 82  # WRatio score threshold (0-100)
+
+
+def contains_word(text_lower: str, phrase: str) -> bool:
+    """True if ``phrase`` occurs in ``text_lower`` not glued to letters ('ate' is not in 'plate').
+
+    Digits may touch the phrase, so 'BOSCH0986424720' still matches 'bosch'.
+    """
+    return re.search(rf"(?<![a-z]){re.escape(phrase)}(?![a-z])", text_lower) is not None
 
 
 class BrandMatcher:
@@ -120,7 +129,7 @@ class BrandMatcher:
         # Try exact match first
         for brand, variations in self.brands.items():
             for variation in variations:
-                if variation in text_lower:
+                if contains_word(text_lower, variation):
                     logger.debug(f"Matched brand: {brand} from text: {text}")
                     return brand
         
@@ -146,7 +155,7 @@ class BrandMatcher:
         # Layer 1: Exact alias match
         for brand, variations in self.brands.items():
             for variation in variations:
-                if variation in text_lower:
+                if contains_word(text_lower, variation):
                     confidence = min(1.0, len(variation) / max(len(text_lower), 1))
                     logger.debug(f'Alias match: {brand} from "{text}"')
                     return brand, confidence

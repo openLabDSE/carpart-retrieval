@@ -36,7 +36,7 @@ mkdir -p data/raw/roboflow
 # (checked 2026-10-14, http://mmlab.ie.cuhk.edu.hk/datasets/comp_cars/index.html):
 #   Dropbox:      https://www.dropbox.com/sh/46de2cre37fvzu6/AABXtX8QqA6sx37k1IyZmNQ2a?dl=0
 #   Google Drive: https://drive.google.com/open?id=18EunmjOJsbE5Lh9zA0cZ4wKV6Um46dkg
-#   Password: d89551fd190e38  (grab data.zip + data.z01-z22, and sv_data.* for surveillance)
+#   Password: (get it from the CompCars download page; do not commit it)  (grab data.zip + data.z01-z22, and sv_data.* for surveillance)
 # mkdir -p data/raw/public/compcars
 # zip -F data.zip --out combined.zip && unzip -P d89551fd190e38 combined.zip
 # Usage terms are accepted by use (six-point non-commercial clause on the

@@ -1,0 +1,22 @@
+# Part-type demo image: CPU torch, identifier only. Model + gallery are mounted, not baked in:
+#   docker build -f Dockerfile.demo -t carpart-demo .
+#   docker run -p 8001:8001 -v "<path>/indexes/typeproto:/app/indexes/typeproto:ro" carpart-demo
+FROM python:3.11-slim-bookworm
+WORKDIR /app
+ENV PIP_DEFAULT_TIMEOUT=180 PIP_RETRIES=5 HF_HOME=/hf PYTHONUNBUFFERED=1
+
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch==2.2.0 torchvision==0.17.0
+COPY requirements-demo.txt .
+RUN pip install --no-cache-dir -r requirements-demo.txt
+
+# Bake the base CLIP weights (the mounted model_blend.pt only holds the fine-tuned layers).
+RUN python -c "from transformers import CLIPVisionModelWithProjection as M; M.from_pretrained('openai/clip-vit-large-patch14')"
+
+COPY app ./app
+COPY pipeline ./pipeline
+RUN useradd -m demo && chown -R demo /app
+USER demo
+EXPOSE 8001
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
+  CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8001/health')" || exit 1
+CMD ["uvicorn", "app.demo_main:app", "--host", "0.0.0.0", "--port", "8001"]

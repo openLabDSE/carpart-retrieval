@@ -79,6 +79,8 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--smoke", action="store_true", help="plumbing check: ~100 images, numbers are meaningless")
+    ap.add_argument("--drop-gallery", type=Path, help="text file, one image stem per line, removed from the gallery (Commons review)")
+    ap.add_argument("--keep-heldout", action="store_true", help="A5-style: held-out types stay in the gallery (unknown scores are then meaningless)")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     import pandas as pd
@@ -88,7 +90,10 @@ def main():
 
     held = set(json.loads(a.train_split.read_text(encoding="utf-8"))["heldout_part_ids"])
     ev = json.loads(a.eval_split.read_text(encoding="utf-8"))
-    gallery = [r for r in ev["catalog"] if r["part_id"] not in held]  # held-out types are hidden: their queries are unknowns
+    gallery = [r for r in ev["catalog"] if a.keep_heldout or r["part_id"] not in held]  # held-out types are hidden: their queries are unknowns
+    if a.drop_gallery:
+        drop = set(a.drop_gallery.read_text(encoding="utf-8").split())
+        gallery = [r for r in gallery if Path(r["image"]).stem not in drop]
     known = ev["queries"]["valid"]
     unk = json.loads(a.unknowns.read_text(encoding="utf-8"))["items"]
     if a.smoke:

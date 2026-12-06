@@ -15,6 +15,8 @@ from typing import ClassVar
 import numpy as np
 from paddleocr import PaddleOCR
 
+from pipeline.brand_matcher import contains_word
+
 logger = logging.getLogger(__name__)
 
 
@@ -183,7 +185,7 @@ class OCRExtractor:
             
             # Check for known brands
             for brand in self.KNOWN_BRANDS:
-                if brand in text_lower:
+                if contains_word(text_lower, brand):
                     return OCRResult(
                         text=brand.upper(),
                         confidence=result.confidence,
@@ -203,7 +205,7 @@ class OCRExtractor:
             True if text is a known brand
         """
         text_lower = text.lower()
-        return any(brand in text_lower for brand in self.KNOWN_BRANDS)
+        return any(contains_word(text_lower, brand) for brand in self.KNOWN_BRANDS)
     
     def add_brand(self, brand: str):
         """Add a new brand to the known brands list.

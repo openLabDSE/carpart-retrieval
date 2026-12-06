@@ -1,0 +1,7 @@
+# Demo-only image (CPU). torch 2.2.0 needs numpy<2.
+fastapi==0.121.1
+uvicorn==0.38.0
+python-multipart==0.0.20
+pillow==10.3.0
+numpy==1.26.0
+transformers==4.40.0

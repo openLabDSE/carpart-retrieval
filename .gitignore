@@ -62,3 +62,8 @@ scripts/test_service.py
 scripts/seed_mock.py
 scripts/download_motor_oil.py
 scripts/inspect_dataset.py
+
+# --- Restricted-data scripts: kept on this machine, not in the public repo (eBay licence forbids the data; MANN permission covers the thesis only) ---
+scripts/data/ebay_*
+scripts/data/catalog_pilot_mann.py
+tests/test_catalog_pilot_mann.py

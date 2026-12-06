@@ -110,21 +110,22 @@ class ResultMerger:
         # Aggregate scores by product ID
         product_scores = defaultdict(lambda: {"image": 0.0, "text": 0.0, "catalog": 0.0})
 
+        # A product may appear several times (several images): keep its best hit per source.
         # Add catalog (metadata) scores
         for result in catalog_results:
             product_id = result.get('product_id')
             if product_id is None:
                 continue
             score = result.get('score', 1.0)
-            product_scores[product_id]["catalog"] = catalog_weight * score
+            product_scores[product_id]["catalog"] = max(product_scores[product_id]["catalog"], catalog_weight * score)
 
         # Add image (vector) scores
         for product_id, similarity in image_results:
-            product_scores[product_id]["image"] = image_weight * similarity
+            product_scores[product_id]["image"] = max(product_scores[product_id]["image"], image_weight * similarity)
 
         # Add text scores
         for product_id, similarity in text_results:
-            product_scores[product_id]["text"] = text_weight * similarity
+            product_scores[product_id]["text"] = max(product_scores[product_id]["text"], text_weight * similarity)
 
         # Calculate combined scores and determine match types
         results = []
